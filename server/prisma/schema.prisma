@@ -1,0 +1,128 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserType {
+  university_member
+  guest
+}
+
+enum ItemStatus {
+  active
+  resolved
+  expired
+}
+
+enum ItemCategory {
+  electronics
+  clothing
+  accessories
+  documents
+  keys
+  bags
+  books
+  sports
+  other
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  fullName        String
+  userType        UserType  @default(university_member)
+  aauId           String?   @unique
+  phoneNumber     String?
+  passwordHash    String
+  isEmailVerified Boolean   @default(false)
+  isActive        Boolean   @default(true)
+  avatarUrl       String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
+  items                   Item[]
+  claimsSubmitted         Claim[]  @relation("ClaimSubmitter")
+  claimsReceived          Claim[]  @relation("ClaimReceiver")
+  refreshTokens           RefreshToken[]
+
+  @@map("users")
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(cuid())
+  token     String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@map("email_verification_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  token     String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@map("password_reset_tokens")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@map("refresh_tokens")
+}
+
+model Item {
+  id           String       @id @default(cuid())
+  type         String       // "lost" | "found"
+  title        String
+  description  String
+  category     ItemCategory
+  status       ItemStatus   @default(active)
+  location     String
+  date         DateTime
+  imageUrls    String[]     @default([])
+  tags         String[]     @default([])
+
+  reportedById String
+  reportedBy   User         @relation(fields: [reportedById], references: [id])
+
+  claims       Claim[]
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@map("items")
+}
+
+model Claim {
+  id         String   @id @default(cuid())
+  itemId     String
+  item       Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  claimantId String
+  claimant   User     @relation("ClaimSubmitter", fields: [claimantId], references: [id])
+  ownerId    String
+  owner      User     @relation("ClaimReceiver", fields: [ownerId], references: [id])
+  message    String
+  status     String   @default("pending") // pending | approved | rejected
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@map("claims")
+}
