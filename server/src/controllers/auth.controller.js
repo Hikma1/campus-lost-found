@@ -118,7 +118,7 @@ async function _sendVerificationToken(user) {
   });
 
   const verificationUrl = `${process.env.CLIENT_URL}/verify-email?token=${rawToken}`;
-
+  console.log('[Email Debug] CLIENT_URL:', process.env.CLIENT_URL);
   try {
     await sendVerificationEmail({ to: user.email, fullName: user.fullName, verificationUrl });
   } catch (emailErr) {
