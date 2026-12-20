@@ -1,22 +1,58 @@
-import nodemailer from 'nodemailer';
 
-const createTransporter = () => {
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT) || 587,
-    secure: false,
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
+const sendEmailViaGoogleScript = async ({ to, subject, html }) => {
+  const scriptUrl = process.env.GOOGLE_SCRIPT_URL;
+  const secret = process.env.GOOGLE_SCRIPT_SECRET;
+
+  if (!scriptUrl || !secret) {
+    throw new Error(
+      'Google email service environment variables are missing.'
+    );
+  }
+
+  const response = await fetch(scriptUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
     },
+    body: JSON.stringify({
+      to,
+      subject,
+      html,
+      secret,
+    }),
+    redirect: 'follow',
   });
+
+  const responseText = await response.text();
+
+  let result;
+
+  try {
+    result = JSON.parse(responseText);
+  } catch {
+    throw new Error('Invalid response from Google email service.');
+  }
+
+  if (!response.ok || !result.success) {
+    throw new Error(
+      result.message || 'Failed to send email through Google Apps Script.'
+    );
+  }
+
+  return result;
 };
 
-export const sendVerificationEmail = async ({ to, fullName, verificationUrl }) => {
-  const transporter = createTransporter();
 
-  await transporter.sendMail({
-    from: process.env.EMAIL_FROM,
+// ==========================================
+// EMAIL VERIFICATION
+// ==========================================
+
+export const sendVerificationEmail = async ({
+  to,
+  fullName,
+  verificationUrl,
+}) => {
+  await sendEmailViaGoogleScript({
     to,
     subject: 'Verify your AAU Lost & Found account',
     html: `
@@ -89,11 +125,17 @@ export const sendVerificationEmail = async ({ to, fullName, verificationUrl }) =
   });
 };
 
-export const sendPasswordResetEmail = async ({ to, fullName, resetUrl }) => {
-  const transporter = createTransporter();
 
-  await transporter.sendMail({
-    from: process.env.EMAIL_FROM,
+// ==========================================
+// PASSWORD RESET
+// ==========================================
+
+export const sendPasswordResetEmail = async ({
+  to,
+  fullName,
+  resetUrl,
+}) => {
+  await sendEmailViaGoogleScript({
     to,
     subject: 'Reset your AAU Lost & Found password',
     html: `
